@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+/* optional: v4 CSS-first theming */
+@theme {
+  /* example custom color */
+  --color-brand: oklch(0.72 0.12 180);
+}

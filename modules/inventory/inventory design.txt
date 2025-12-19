@@ -1,0 +1,196 @@
+CREATE TABLE inventory_transaction_types (
+    code            VARCHAR(50) NOT NULL,  -- e.g. 'PO_RECEIPT', 'SALES_SHIPMENT'
+    description     VARCHAR(255) NOT NULL,
+    direction       ENUM('in', 'out') NOT NULL,
+    PRIMARY KEY (code)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci;
+
+//===========================================
+
+CREATE TABLE inventory_transactions (
+    id                      BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    item_id                 BIGINT(20) UNSIGNED NOT NULL,
+    warehouse_id            BIGINT(20) UNSIGNED NOT NULL,
+    location_id             BIGINT(20) UNSIGNED DEFAULT NULL,
+    transaction_date        DATETIME NOT NULL,
+    quantity                DECIMAL(18,3) NOT NULL,  -- + = in, - = out
+    uom_id                  BIGINT(20) UNSIGNED NOT NULL,
+    unit_cost               DECIMAL(18,6) DEFAULT NULL,
+    transaction_type        VARCHAR(50) NOT NULL,    -- FK to inventory_transaction_types.code
+    source_document_type    VARCHAR(50) DEFAULT NULL,  -- 'PO', 'GRN', 'SO', 'ADJUSTMENT', 'COUNT', etc.
+    source_document_id      BIGINT(20) UNSIGNED DEFAULT NULL,
+    batch_number            VARCHAR(100) DEFAULT NULL,
+    expiry_date             DATE DEFAULT NULL,
+    created_by              BIGINT(20) UNSIGNED DEFAULT NULL,
+    remarks                 VARCHAR(500) DEFAULT NULL,
+
+    created_at              TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at              TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_invtrx_item_wh_loc (item_id, warehouse_id, location_id),
+    KEY idx_invtrx_date (transaction_date),
+    KEY idx_invtrx_source (source_document_type, source_document_id),
+    KEY idx_invtrx_batch (batch_number),
+    KEY idx_invtrx_type (transaction_type),
+
+    CONSTRAINT fk_invtrx_item        FOREIGN KEY (item_id)      REFERENCES items(id),
+    CONSTRAINT fk_invtrx_wh          FOREIGN KEY (warehouse_id) REFERENCES warehouses(id),
+    CONSTRAINT fk_invtrx_loc         FOREIGN KEY (location_id)  REFERENCES locations(id),
+    CONSTRAINT fk_invtrx_uom         FOREIGN KEY (uom_id)       REFERENCES units_of_measure(id),
+    CONSTRAINT fk_invtrx_created_by  FOREIGN KEY (created_by)   REFERENCES users(id),
+    CONSTRAINT fk_invtrx_type        FOREIGN KEY (transaction_type)
+                                     REFERENCES inventory_transaction_types(code)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci;
+
+
+//================================= inventory_items (optional “stock snapshot”)
+CREATE VIEW v_inventory_items AS
+SELECT
+    t.item_id,
+    t.warehouse_id,
+    t.location_id,
+    t.batch_number,
+    t.expiry_date,
+    SUM(t.quantity) AS on_hand_qty
+FROM inventory_transactions t
+GROUP BY
+    t.item_id,
+    t.warehouse_id,
+    t.location_id,
+    t.batch_number,
+    t.expiry_date;
+
+
+//====== physical table
+CREATE TABLE inventory_items (
+    id              BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    item_id         BIGINT(20) UNSIGNED NOT NULL,
+    warehouse_id    BIGINT(20) UNSIGNED NOT NULL,
+    location_id     BIGINT(20) UNSIGNED DEFAULT NULL,
+    batch_number    VARCHAR(100) DEFAULT NULL,
+    expiry_date     DATE DEFAULT NULL,
+    on_hand_qty     DECIMAL(18,3) NOT NULL DEFAULT 0,
+    reserved_qty    DECIMAL(18,3) NOT NULL DEFAULT 0,
+    -- optional: computed column if your MySQL/MariaDB supports it:
+    available_qty   DDECIMAL(18,3) NOT NULL DEFAULT 0,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_invitem (item_id, warehouse_id, location_id, batch_number, expiry_date),
+    KEY idx_invitem_item (item_id),
+
+    CONSTRAINT fk_invitem_item      FOREIGN KEY (item_id)      REFERENCES items(id),
+    CONSTRAINT fk_invitem_wh        FOREIGN KEY (warehouse_id) REFERENCES warehouses(id),
+    CONSTRAINT fk_invitem_loc       FOREIGN KEY (location_id)  REFERENCES locations(id)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci;
+  
+//===== stock_adjustments (header)
+CREATE TABLE stock_adjustments (
+    id              BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    warehouse_id    BIGINT(20) UNSIGNED NOT NULL,
+    adjustment_date DATETIME NOT NULL,
+    reason          VARCHAR(255) DEFAULT NULL,
+    created_by      BIGINT(20) UNSIGNED NOT NULL,
+    approved_by     BIGINT(20) UNSIGNED DEFAULT NULL,
+    status          ENUM('draft','submitted','approved','posted','cancelled')
+                        NOT NULL DEFAULT 'draft',
+
+    created_at      TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_adj_wh (warehouse_id),
+    KEY idx_adj_status (status),
+
+    CONSTRAINT fk_adj_wh        FOREIGN KEY (warehouse_id) REFERENCES warehouses(id),
+    CONSTRAINT fk_adj_created   FOREIGN KEY (created_by)   REFERENCES users(id),
+    CONSTRAINT fk_adj_approved  FOREIGN KEY (approved_by)  REFERENCES users(id)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci;
+  
+ // ======== stock_adjustment_lines 
+CREATE TABLE stock_adjustment_lines (
+    id                      BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    stock_adjustment_id     BIGINT(20) UNSIGNED NOT NULL,
+    item_id                 BIGINT(20) UNSIGNED NOT NULL,
+    warehouse_id            BIGINT(20) UNSIGNED NOT NULL,
+    location_id             BIGINT(20) UNSIGNED DEFAULT NULL,
+    qty_difference          DECIMAL(18,3) NOT NULL,    -- + or -
+    uom_id                  BIGINT(20) UNSIGNED NOT NULL,
+    unit_cost               DECIMAL(18,6) DEFAULT NULL,
+
+    batch_number            VARCHAR(100) DEFAULT NULL,
+    expiry_date             DATE DEFAULT NULL,
+
+    PRIMARY KEY (id),
+    KEY idx_adjline_header (stock_adjustment_id),
+    KEY idx_adjline_item_wh (item_id, warehouse_id),
+
+    CONSTRAINT fk_adjline_header  FOREIGN KEY (stock_adjustment_id)
+                                  REFERENCES stock_adjustments(id)
+                                  ON DELETE CASCADE,
+    CONSTRAINT fk_adjline_item    FOREIGN KEY (item_id)      REFERENCES items(id),
+    CONSTRAINT fk_adjline_wh      FOREIGN KEY (warehouse_id) REFERENCES warehouses(id),
+    CONSTRAINT fk_adjline_loc     FOREIGN KEY (location_id)  REFERENCES locations(id),
+    CONSTRAINT fk_adjline_uom     FOREIGN KEY (uom_id)       REFERENCES units_of_measure(id)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci;
+
+//=====stock_counts (header)
+CREATE TABLE stock_counts (
+    id              BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    warehouse_id    BIGINT(20) UNSIGNED NOT NULL,
+    count_date      DATE NOT NULL,
+    status          ENUM('draft','counting','approved','posted','cancelled')
+                        NOT NULL DEFAULT 'draft',
+    created_by      BIGINT(20) UNSIGNED NOT NULL,
+
+    created_at      TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_count_wh (warehouse_id),
+    KEY idx_count_status (status),
+
+    CONSTRAINT fk_count_wh       FOREIGN KEY (warehouse_id) REFERENCES warehouses(id),
+    CONSTRAINT fk_count_created  FOREIGN KEY (created_by)   REFERENCES users(id)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci;
+  
+  //==== stock_count_lines 
+  
+CREATE TABLE stock_count_lines (
+    id                  BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    stock_count_id      BIGINT(20) UNSIGNED NOT NULL,
+    item_id             BIGINT(20) UNSIGNED NOT NULL,
+    warehouse_id        BIGINT(20) UNSIGNED NOT NULL,
+    location_id         BIGINT(20) UNSIGNED DEFAULT NULL,
+    system_qty          DECIMAL(18,3) NOT NULL DEFAULT 0,
+    counted_qty         DECIMAL(18,3) NOT NULL DEFAULT 0,
+    difference_qty      DECIMAL(18,3) AS (counted_qty - system_qty) STORED,
+
+    batch_number        VARCHAR(100) DEFAULT NULL,
+    expiry_date         DATE DEFAULT NULL,
+
+    PRIMARY KEY (id),
+    KEY idx_countline_header (stock_count_id),
+    KEY idx_countline_item_wh (item_id, warehouse_id),
+
+    CONSTRAINT fk_countline_header FOREIGN KEY (stock_count_id)
+                                   REFERENCES stock_counts(id)
+                                   ON DELETE CASCADE,
+    CONSTRAINT fk_countline_item   FOREIGN KEY (item_id)      REFERENCES items(id),
+    CONSTRAINT fk_countline_wh     FOREIGN KEY (warehouse_id) REFERENCES warehouses(id),
+    CONSTRAINT fk_countline_loc    FOREIGN KEY (location_id)  REFERENCES locations(id)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci;

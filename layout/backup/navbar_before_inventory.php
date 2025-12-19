@@ -1,0 +1,112 @@
+<?php
+// inventory/layout/navbar.php
+
+// Simple routing state (comes from index.php)
+$section = $section ?? 'dashboard';   // top nav: overview, inventory, procurement, etc.
+$sub     = $sub ?? '';                // sub nav under procurement
+
+function nav_active($current, $target, $baseClass = 'dept-btn') {
+    return $current === $target ? "$baseClass dept-btn-active" : $baseClass;
+}
+function subnav_active($current, $target) {
+    $cls = 'sub-nav-btn';
+    return $current === $target ? "$cls sub-nav-btn-active" : $cls;
+}
+?>
+<header class="sticky top-0 z-50 glass border-b border-slate-200">
+  <div class="max-w-7xl mx-auto px-4 md:px-6">
+    <div class="h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <button class="btn btn-sm" id="menuToggle" aria-label="Toggle Menu">
+          <i data-lucide="menu"></i>
+        </button>
+        <div class="h-9 w-9 rounded-xl gradient-bar"></div>
+        <div>
+          <div class="text-lg font-bold">Lafayette Sweets</div>
+          <div class="text-xs text-slate-500 -mt-0.5">
+            Inventory System
+          </div>
+        </div>
+      </div>
+      <nav class="hidden md:flex items-center gap-1">
+        <a href="?section=dashboard"
+           class="<?= nav_active($section, 'dashboard') ?>">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Overview</span>
+        </a>
+        <a href="?section=inventory"
+           class="<?= nav_active($section, 'inventory') ?>">
+          <i data-lucide="boxes"></i>
+          <span>Inventory</span>
+        </a>
+        <a href="?section=procurement&sub=suppliers"
+           class="<?= nav_active($section, 'procurement') ?>">
+          <i data-lucide="shopping-cart"></i>
+          <span>Procurement</span>
+        </a>
+        <a href="?section=production"
+           class="<?= nav_active($section, 'production') ?>">
+          <i data-lucide="factory"></i>
+          <span>Production</span>
+        </a>
+         <a href="?section=salse"
+           class="<?= nav_active($section, 'sales') ?>">
+          <i data-lucide="chart-no-axes-combined"></i>
+          <span>Sales</span>
+        </a>
+        <a href="?section=logistics"
+           class="<?= nav_active($section, 'logistics') ?>">
+          <i data-lucide="truck"></i>
+          <span>Logistics</span>
+        </a>
+        <a href="?section=accounting"
+           class="<?= nav_active($section, 'accounting') ?>">
+          <i data-lucide="file-text"></i>
+          <span>Accounting</span>
+        </a>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Mobile drawer -->
+  <div id="mobileDrawer" class="hidden border-t border-slate-200 bg-white/95 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-4 md:px-6 py-3 flex flex-col gap-2">
+      <a href="?section=dashboard"   class="<?= nav_active($section, 'dashboard') ?>"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
+      <a href="?section=inventory"   class="<?= nav_active($section, 'inventory') ?>"><i data-lucide="boxes"></i><span>Inventory</span></a>
+      <a href="?section=procurement&sub=suppliers" class="<?= nav_active($section, 'procurement') ?>"><i data-lucide="shopping-cart"></i><span>Procurement</span></a>
+      <a href="?section=production"  class="<?= nav_active($section, 'production') ?>"><i data-lucide="factory"></i><span>Production</span></a>
+       <a href="?section=Sales"  class="<?= nav_active($section, 'Sales') ?>"><i data-lucide="Sales"></i><span>Sales</span></a>
+      <a href="?section=logistics"   class="<?= nav_active($section, 'logistics') ?>"><i data-lucide="truck"></i><span>Logistics</span></a>
+      <a href="?section=accounting"  class="<?= nav_active($section, 'accounting') ?>"><i data-lucide="file-text"></i><span>Accounting</span></a>
+    </div>
+  </div>
+</header>
+
+<!-- Sub nav bar (Procurement area) -->
+<div class="border-b border-slate-200 bg-white/80 backdrop-blur">
+  <div class="max-w-7xl mx-auto px-4 md:px-6 py-3">
+    <div class="sub-nav">
+      <a href="?section=procurement&sub=items"
+         class="<?= subnav_active($sub, 'items') ?>">
+        <i data-lucide="package"></i> <span>Items</span>
+      </a>
+      <a href="?section=procurement&sub=suppliers"
+         class="<?= subnav_active($sub, 'suppliers') ?>">
+        <i data-lucide="truck"></i> <span>Suppliers</span>
+      </a>
+      <a href="?section=procurement&sub=po"
+         class="<?= subnav_active($sub, 'po') ?>">
+        <i data-lucide="file-text"></i> <span>Purchase Orders</span>
+      </a>
+      <a href="?section=procurement&sub=receiving"
+         class="<?= subnav_active($sub, 'receiving') ?>">
+        <i data-lucide="scan-line"></i> <span>Receiving</span>
+      </a>
+      <a href="?section=procurement&sub=reports"
+         class="<?= subnav_active($sub, 'reports') ?>">
+        <i data-lucide="chart-bar"></i> <span>Reports</span>
+      </a>
+    </div>
+  </div>
+</div>
+

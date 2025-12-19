@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lafayette Inventory — Pro UI (Vue 3 + Tailwind)</title>
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Vue 3 (CDN, production) -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <!-- Lucide icons (CDN) -->
+  <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.js"></script>
+  <style>
+    /* Minimal CSS helpers (no @apply so it works standalone) */
+    .card{background:#fff;border-radius:1rem;box-shadow:0 12px 24px rgba(2,6,23,.06),0 2px 8px rgba(2,6,23,.08);padding:1rem}
+    @media(min-width:768px){.card{padding:1.25rem}}
+    .btn{display:inline-flex;align-items:center;gap:.5rem;border:1px solid #e2e8f0;border-radius:.75rem;padding:.5rem 1rem;background:#fff;transition:.15s}
+    .btn:hover{background:#f8fafc}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .btn-primary{background:#2563eb;color:#fff;border-color:#2563eb}
+    .btn-primary:hover{filter:brightness(.98)}
+    .btn-ghost{border-color:transparent;background:transparent}
+    .btn-ghost:hover{background:#f1f5f9}
+    .input{width:100%;border:1px solid #e2e8f0;border-radius:.75rem;padding:.5rem .75rem}
+    .label{display:block;font-size:.85rem;color:#475569;font-weight:600;margin-bottom:.25rem}
+    .chip{font-size:.75rem;line-height:1;padding:.35rem .55rem;border-radius:999px;display:inline-flex;align-items:center;gap:.35rem}
+    .kbd{padding:.25rem .5rem;border-radius:.375rem;border:1px solid #cbd5e1;font-size:.75rem}
+    .table-head{background:#f8fafc;color:#475569;font-weight:600}
+    .scroll-x{overflow-x:auto}
+    .required:after{content:' *';color:#dc2626}
+    .glass{backdrop-filter:saturate(180%) blur(14px);background-color:rgba(255,255,255,.7)}
+    .gradient-bar{background:linear-gradient(90deg,#1d4ed8 0%,#7c3aed 100%)}
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top App Bar / Department Menu -->
+    <header class="sticky top-0 z-50 glass border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 md:px-6">
+        <div class="h-16 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="h-9 w-9 rounded-xl gradient-bar"></div>
+            <div>
+              <div class="text-lg font-bold">Lafayette Ops Hub</div>
+              <div class="text-xs text-slate-500 -mt-0.5">Inventory System</div>
+            </div>
+          </div>
+          <nav class="hidden md:flex items-center gap-1">
+            <button :class="deptBtn('inventory')" @click="setDept('inventory')"><i data-lucide="boxes"></i><span>Inventory</span></button>
+            <button :class="deptBtn('procurement')" @click="setDept('procurement')"><i data-lucide="shopping-cart"></i><span>Procurement</span></button>
+            <button :class="deptBtn('production')" @click="setDept('production')"><i data-lucide="factory"></i><span>Production</span></button>
+            <button :class="deptBtn('logistics')" @click="setDept('logistics')"><i data-lucide="truck"></i><span>Logistics</span></button>
+            <button :class="deptBtn('accounting')" @click="setDept('accounting')"><i data-lucide="file-chart-column"></i><span>Accounting</span></button>
+            <button :class="deptBtn('admin')" @click="setDept('admin')"><i data-lucide="settings"></i><span>Admin</span></button>
+          </nav>
+          <div class="flex items-center gap-2">
+            <button class="btn btn-ghost hidden md:inline-flex" @click="seed()"><i data-lucide="refresh-ccw"></i><span>Reset Demo</span></button>
+            <button class="btn" @click="ui.dark = !ui.dark"><i :data-lucide="ui.dark ? 'sun' : 'moon' "></i></button>
+            <div class="h-8 w-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Sub Nav (contextual to dept) -->
+    <div class="border-b border-slate-200 bg-white/70 backdrop-blur">
+      <div class="max-w-7xl mx-auto px-4 md:px-6">
+        <div class="flex flex-wrap gap-2 py-3">
+          <template v-if="ui.dept==='inventory'">
+            <button :class="tabBtn('items')" @click="ui.tab='items'"><i data-lucide="list"></i><span>Items</span></button>
+            <button :class="tabBtn('new')" @click="startNew()"><i data-lucide="plus"></i><span>Add Item</span></button>
+            <button :class="tabBtn('receive')" @click="ui.tab='receive'"><i data-lucide="scan-line"></i><span>Receive</span></button>
+          </template>
+          <template v-else-if="ui.dept==='procurement'">
+            <button :class="tabBtn('po-new')" @click="startNewPO()"><i data-lucide="file-plus"></i><span>New PO</span></button>
+            <button :class="tabBtn('po-list')" @click="ui.tab='po-list'"><i data-lucide="files"></i><span>PO List</span></button>
+            <button :class="tabBtn('suppliers')" @click="ui.tab='suppliers'"><i data-lucide="contact"></i><span>Suppliers</span></button>
+          </template>
+          <template v-else-if="ui.dept==='production'">
+            <button :class="tabBtn('bom')" @click="ui.tab='bom'"><i data-lucide="boxes"></i><span>BOM</span></button>
+            <button :class="tabBtn('wo')" @click="ui.tab='wo'"><i data-lucide="hammer"></i><span>Work Orders</span></button>
+          </template>
+          <template v-else-if="ui.dept==='logistics'">
+            <button :class="tabBtn('shipments')" @click="ui.tab='shipments'"><i data-lucide="truck"></i><span>Shipments</span></button>
+            <button :class="tabBtn('routes')" @click="ui.tab='routes'"><i data-lucide="map"></i><span>Routes</span></button>
+          </template>
+          <template v-else-if="ui.dept==='accounting'">
+            <button :class="tabBtn('reports')" @click="ui.tab='reports'"><i data-lucide="file-chart-column"></i><span>Reports</span></button>
+            <button :class="tabBtn('exports')" @click="ui.tab='exports'"><i data-lucide="download"></i><span>Exports</span></button>
+          </template>
+          <template v-else>
+            <button :class="tabBtn('settings')" @click="ui.tab='settings'"><i data-lucide="settings"></i><span>Settings</span></button>
+            <button :class="tabBtn('users')" @click="ui.tab='users'"><i data-lucide="users"></i><span>Users</span></button>
+          </template>
+          <div class="ml-auto flex items-center gap-2 w-full md:w-auto">
+            <div class="relative flex-1 md:flex-none">
+              <input class="input pl-9" v-model.trim="ui.search" placeholder="Global search (SKU, name, barcode)…" />
+              <i data-lucide="search" class="absolute left-3 top-2.5 h-4 w-4 text-slate-400"></i>
+            </div>
+            <button class="btn" @click="ui.kbOpen=true"><i data-lucide="life-buoy"></i><span class="hidden md:inline">Help</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-1">
+      <div class="max-w-7xl mx-auto px-4 md:px-6 py-6">
+
+        <!-- DASHBOARD SUMMARY CARDS -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div class="card"><div class="text-sm text-slate-500">Active Items</div><div class="mt-1 text-2xl font-bold">{{ kpis.activeItems }}</div></div>
+          <div class="card"><div class="text-sm text-slate-500">POs (Open)</div><div class="mt-1 text-2xl font-bold">{{ kpis.openPOs }}</div></div>
+          <div class="card"><div class="text-sm text-slate-500">Today Receipts</div><div class="mt-1 text-2xl font-bold">{{ kpis.todayReceipts }}</div></div>
+          <div class="card"><div class="text-sm text-slate-500">Low Stock SKUs</div><div class="mt-1 text-2xl font-bold">{{ kpis.lowStock }}</div></div>
+        </section>
+
+        <!-- INVENTORY: ITEMS LIST -->
+        <section v-show="ui.dept==='inventory' && ui.tab==='items'" class="space-y-4">
+          <div class="card">
+            <div class="flex flex-col md:flex-row md:items-end gap-3">
+              <div class="grow">
+                <label class="label" for="category">Category</label>
+                <select id="category" class="input" v-model="ui.category">
+                  <option value="">All</option>
+                  <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
+                </select>
+              </div>
+              <div class="w-full md:w-48">
+                <label class="label" for="active">Status</label>
+                <select id="active" class="input" v-model="ui.active">
+                  <option value="">All</option>
+                  <option value="1">Active</option>
+                  <option value="0">Inactive</option>
+                </select>
+              </div>
+              <div class="w-full md:w-48">
+                <label class="label">Sort</label>
+                <select class="input" v-model="ui.sortKey">
+                  <option value="sku">SKU</option>
+                  <option value="name">Name</option>
+                  <option value="category">Category</option>
+                </select>
+              </div>
+              <div class="w-full md:w-32">
+                <label class="label">Order</label>
+                <select class="input" v-model="ui.sortDir">
+                  <option value="asc">Asc</option>
+                  <option value="desc">Desc</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="card scroll-x">
+            <table class="min-w-[1000px] w-full">
+              <thead class="table-head">
+                <tr>
+                  <th class="text-left p-3">SKU</th>
+                  <th class="text-left p-3">Name</th>
+                  <th class="text-left p-3">中文名</th>
+                  <th class="text-left p-3">UOM</th>
+                  <th class="text-left p-3">Barcode</th>
+                  <th class="text-left p-3">Category</th>
+                  <th class="text-right p-3">Cost</th>
+                  <th class="text-right p-3">Price</th>
+                  <th class="text-center p-3">Active</th>
+                  <th class="text-center p-3">Lot</th>
+                  <th class="text-center p-3">Expiry</th>
+                  <th class="text-right p-3">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="it in pagedItems" :key="it.sku" class="border-b last:border-0">
+                  <td class="p-3 font-mono">{{ it.sku }}</td>
+                  <td class="p-3">{{ it.name }}</td>
+                  <td class="p-3">{{ it.cn_name || '—' }}</td>
+                  <td class="p-3">{{ it.uom }}</td>
+                  <td class="p-3">{{ it.barcode || '—' }}</td>
+                  <td class="p-3">{{ it.category || '—' }}</td>
+                  <td class="p-3 text-right">{{ money(it.cost) }}</td>
+                  <td class="p-3 text-right">{{ money(it.price) }}</td>
+                  <td class="p-3 text-center"><span :class="['chip', it.is_active?'bg-emerald-100 text-emerald-700':'bg-slate-200 text-slate-600']">{{ it.is_active?'Yes':'No' }}</span></td>
+                  <td class="p-3 text-center"><span :class="['chip', it.track_lot?'bg-amber-100 text-amber-700':'bg-slate-200 text-slate-600']">{{ it.track_lot?'On':'Off' }}</span></td>
+                  <td class="p-3 text-center"><span :class="['chip', it.track_expiry?'bg-rose-100 text-rose-700':'bg-slate-200 text-slate-600']">{{ it.track_expiry?'On':'Off' }}</span></td>
+                  <td class="p-3 text-right space-x-2">
+                    <button class="btn btn-ghost" @click="openView(it)"><i data-lucide="eye"></i><span class="hidden md:inline">View</span></button>
+                    <button class="btn" @click="startEdit(it)"><i data-lucide="edit"></i><span class="hidden md:inline">Edit</span></button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="mt-4 flex items-center justify-between text-sm text-slate-600">
+              <div>Showing <strong>{{ pageStart + 1 }}</strong>–<strong>{{ Math.min(pageStart + ui.pageSize, filteredItems.length) }}</strong> of <strong>{{ filteredItems.length }}</strong></div>
+              <div class="flex items-center gap-2">
+                <button class="btn" :disabled="ui.page===1" @click="ui.page--">Prev</button>
+                <div>Page {{ ui.page }} / {{ totalPages }}</div>
+                <button class="btn" :disabled="ui.page===totalPages" @click="ui.page++">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- INVENTORY: ADD / EDIT ITEM -->
+        <section v-show="ui.dept==='inventory' && (ui.tab==='new' || ui.tab==='edit')" class="card">
+          <h2 class="text-xl font-semibold mb-4" v-text="ui.tab==='new' ? 'Add Item' : 'Edit Item'"></h2>
+          <form @submit.prevent="saveItem" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="label required">SKU</label><input class="input" v-model.trim="form.sku" placeholder="e.g. BUN-CHICK-001" :disabled="ui.tab==='edit'" required /></div>
+            <div><label class="label required">Name</label><input class="input" v-model.trim="form.name" placeholder="e.g. Steamed Chicken Bun" required /></div>
+            <div><label class="label">中文名</label><input class="input" v-model.trim="form.cn_name" placeholder="中文名称" /></div>
+            <div><label class="label">UOM</label><input class="input" v-model.trim="form.uom" placeholder="EA" /></div>
+            <div><label class="label">Barcode</label><input class="input" v-model.trim="form.barcode" placeholder="EAN/UPC/Code128" /></div>
+            <div><label class="label">Category</label><input class="input" v-model.trim="form.category" placeholder="Bakery / Sushi / Hot Food" /></div>
+            <div class="grid grid-cols-2 gap-3 md:col-span-2">
+              <div><label class="label">Cost</label><input class="input" v-model.number="form.cost" type="number" step="0.01" /></div>
+              <div><label class="label">Price</label><input class="input" v-model.number="form.price" type="number" step="0.01" /></div>
+            </div>
+            <div class="flex items-center gap-2"><input id="active" type="checkbox" v-model="form.is_active" /><label for="active" class="label !mb-0">Active</label></div>
+            <div class="flex items-center gap-2"><input id="track_lot" type="checkbox" v-model="form.track_lot" /><label for="track_lot" class="label !mb-0">Track Lot #</label></div>
+            <div class="flex items-center gap-2"><input id="track_expiry" type="checkbox" v-model="form.track_expiry" /><label for="track_expiry" class="label !mb-0">Track Expiry</label></div>
+            <div class="md:col-span-2 mt-2 flex flex-wrap gap-2"><button class="btn btn-primary" type="submit"><i data-lucide="save"></i><span>Save Item</span></button><button class="btn" type="button" @click="cancelEdit()"><i data-lucide="x"></i><span>Cancel</span></button></div>
+          </form>
+        </section>
+
+        <!-- INVENTORY: RECEIVE (SCAN) -->
+        <section v-show="ui.dept==='inventory' && ui.tab==='receive'" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="card lg:col-span-2">
+            <h2 class="text-xl font-semibold mb-4">Scan / Receive</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+              <div class="md:col-span-2"><label class="label required">Scan Barcode</label><input class="input" v-model.trim="receive.barcode" placeholder="Focus here and scan..." @keyup.enter="scan()" /></div>
+              <div><label class="label">Qty</label><input class="input" type="number" min="1" v-model.number="receive.qty" /></div>
+              <div><label class="label">Lot #</label><input class="input" v-model.trim="receive.lot" placeholder="If required" /></div>
+              <div class="md:col-span-2"><label class="label">Expiry</label><input class="input" type="date" v-model="receive.expiry" /></div>
+            </div>
+            <div class="mt-3 flex flex-wrap gap-2"><button class="btn btn-primary" @click="scan()"><i data-lucide="plus"></i><span>Add</span></button><button class="btn" @click="clearScans()"><i data-lucide="trash"></i><span>Clear</span></button><div class="text-xs text-slate-600 flex items-center gap-2">Tip: focus the barcode box; most scanners send an <span class="kbd">Enter</span>.</div></div>
+            <h3 class="mt-6 mb-2 font-semibold">Recent Scans</h3>
+            <div class="scroll-x">
+              <table class="min-w-[900px] w-full">
+                <thead class="table-head"><tr><th class="text-left p-3">Time</th><th class="text-left p-3">Barcode</th><th class="text-left p-3">Item</th><th class="text-left p-3">中文名</th><th class="text-left p-3">Lot</th><th class="text-left p-3">Expiry</th><th class="text-right p-3">Qty</th></tr></thead>
+                <tbody>
+                  <tr v-for="r in receive.logs" :key="r.id" class="border-b last:border-0">
+                    <td class="p-3">{{ r.time }}</td>
+                    <td class="p-3 font-mono">{{ r.barcode }}</td>
+                    <td class="p-3">{{ r.itemName || 'Unknown' }}</td>
+                    <td class="p-3">{{ r.itemCnName || '—' }}</td>
+                    <td class="p-3">{{ r.lot || '—' }}</td>
+                    <td class="p-3">{{ r.expiry || '—' }}</td>
+                    <td class="p-3 text-right">{{ r.qty }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="text-lg font-semibold mb-3">Session Totals</h3>
+            <ul class="space-y-2"><li v-for="(qty, sku) in receive.session" :key="sku" class="flex items-center justify-between"><span class="font-mono">{{ sku }}</span><span class="font-semibold">× {{ qty }}</span></li></ul>
+            <div v-if="Object.keys(receive.session).length===0" class="text-slate-500">No scans yet.</div>
+          </div>
+        </section>
+
+        <!-- PROCUREMENT: NEW PO -->
+        <section v-show="ui.dept==='procurement' && ui.tab==='po-new'" class="card">
+          <h2 class="text-xl font-semibold mb-2">New Purchase Order</h2>
+          <form @submit.prevent="savePO" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div><label class="label required">Supplier</label><select class="input" v-model="poForm.supplier" required><option value="" disabled>Select supplier</option><option v-for="s in suppliers" :key="s.id" :value="s.name">{{ s.name }}</option></select></div>
+            <div><label class="label required">PO #</label><input class="input" v-model.trim="poForm.po_no" placeholder="PO-2025-001" required /></div>
+            <div><label class="label required">PO Date</label><input class="input" type="date" v-model="poForm.po_date" required /></div>
+            <div class="md:col-span-3">
+              <div class="flex items-center justify-between mb-2"><h3 class="font-semibold">Lines</h3><button class="btn" type="button" @click="addPOLine()"><i data-lucide="plus"></i><span>Add Line</span></button></div>
+              <div class="scroll-x">
+                <table class="min-w-[1000px] w-full">
+                  <thead class="table-head"><tr><th class="text-left p-3">SKU</th><th class="text-left p-3">Name</th><th class="text-left p-3">中文名</th><th class="text-right p-3">Qty</th><th class="text-right p-3">Cost</th><th class="text-right p-3">Line Total</th><th class="text-right p-3">Action</th></tr></thead>
+                  <tbody>
+                    <tr v-for="(ln, idx) in poForm.lines" :key="ln.id" class="border-b last:border-0">
+                      <td class="p-3"><select class="input" v-model="ln.sku" @change="syncLineFromSku(idx)"><option value="" disabled>Select item</option><option v-for="it in items" :key="it.sku" :value="it.sku">{{ it.sku }}</option></select></td>
+                      <td class="p-3">{{ ln.name || '—' }}</td>
+                      <td class="p-3">{{ ln.cn_name || '—' }}</td>
+                      <td class="p-3 text-right"><input class="input text-right" type="number" min="1" v-model.number="ln.qty" /></td>
+                      <td class="p-3 text-right"><input class="input text-right" type="number" step="0.01" v-model.number="ln.cost" /></td>
+                      <td class="p-3 text-right font-medium">{{ money(ln.qty * ln.cost) }}</td>
+                      <td class="p-3 text-right"><button class="btn" type="button" @click="removePOLine(idx)"><i data-lucide="trash"></i><span>Remove</span></button></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="mt-4 text-right text-lg font-semibold">PO Total: {{ money(poTotal) }}</div>
+            </div>
+            <div class="md:col-span-3 flex flex-wrap gap-2 mt-2"><button class="btn btn-primary" type="submit"><i data-lucide="save"></i><span>Save PO</span></button><button class="btn" type="button" @click="resetPO()"><i data-lucide="rotate-ccw"></i><span>Clear</span></button></div>
+          </form>
+        </section>
+
+        <!-- PROCUREMENT: PO LIST -->
+        <section v-show="ui.dept==='procurement' && ui.tab==='po-list'" class="card">
+          <div class="flex items-center justify-between mb-3"><h2 class="text-xl font-semibold">Purchase Orders</h2><button class="btn" @click="startNewPO()"><i data-lucide="plus"></i><span>New PO</span></button></div>
+          <div class="scroll-x">
+            <table class="min-w-[980px] w-full">
+              <thead class="table-head"><tr><th class="text-left p-3">PO #</th><th class="text-left p-3">Date</th><th class="text-left p-3">Supplier</th><th class="text-right p-3">Lines</th><th class="text-right p-3">Total</th><th class="text-right p-3">Actions</th></tr></thead>
+              <tbody>
+                <tr v-for="po in pos" :key="po.po_no" class="border-b last:border-0">
+                  <td class="p-3 font-mono">{{ po.po_no }}</td>
+                  <td class="p-3">{{ po.po_date }}</td>
+                  <td class="p-3">{{ po.supplier }}</td>
+                  <td class="p-3 text-right">{{ po.lines.length }}</td>
+                  <td class="p-3 text-right">{{ money(sumPO(po)) }}</td>
+                  <td class="p-3 text-right space-x-2"><button class="btn btn-ghost" @click="openPO(po)"><i data-lucide="eye"></i><span>View</span></button><button class="btn" @click="reopenPO(po)"><i data-lucide="edit"></i><span>Edit</span></button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-if="ui.viewPO" class="fixed inset-0 bg-black/30 flex items-center justify-center p-4">
+            <div class="card max-w-3xl w-full relative"><button class="absolute top-2 right-2 btn btn-ghost" @click="ui.viewPO=null">✕</button><h3 class="text-xl font-semibold mb-2">PO {{ ui.viewPO.po_no }}</h3><div class="text-slate-600 mb-4">{{ ui.viewPO.po_date }} • {{ ui.viewPO.supplier }}</div>
+              <div class="scroll-x"><table class="min-w-[800px] w-full"><thead class="table-head"><tr><th class="text-left p-3">SKU</th><th class="text-left p-3">Name</th><th class="text-left p-3">中文名</th><th class="text-right p-3">Qty</th><th class="text-right p-3">Cost</th><th class="text-right p-3">Line Total</th></tr></thead><tbody><tr v-for="ln in ui.viewPO.lines" :key="ln.id" class="border-b last:border-0"><td class="p-3 font-mono">{{ ln.sku }}</td><td class="p-3">{{ ln.name }}</td><td class="p-3">{{ ln.cn_name || '—' }}</td><td class="p-3 text-right">{{ ln.qty }}</td><td class="p-3 text-right">{{ money(ln.cost) }}</td><td class="p-3 text-right font-medium">{{ money(ln.qty * ln.cost) }}</td></tr></tbody></table></div>
+              <div class="mt-4 text-right text-lg font-semibold">PO Total: {{ money(sumPO(ui.viewPO)) }}</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PLACEHOLDER SECTIONS (Production, Logistics, Accounting, Admin) -->
+        <section v-show="ui.dept!=='inventory' && ui.dept!=='procurement'" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="card">
+            <div class="text-slate-500 text-sm mb-1 uppercase tracking-wide">{{ ui.deptLabel }}</div>
+            <h3 class="text-xl font-semibold mb-2">Coming Soon</h3>
+            <p class="text-slate-600">This section is scaffolded. Tell me which screens you want first (e.g., Work Orders, Pick Tickets, Delivery Runs, AR/AP Reports) and I’ll wire them here with the same components.</p>
+            <div class="mt-3 flex gap-2"><button class="btn btn-primary" @click="quickAddExamples()"><i data-lucide="sparkles"></i><span>Populate Examples</span></button><button class="btn" @click="ui.tab='settings'"><i data-lucide="settings"></i><span>Configure</span></button></div>
+          </div>
+          <div class="card">
+            <h3 class="text-lg font-semibold mb-2">Design Notes</h3>
+            <ul class="list-disc pl-5 text-slate-600 space-y-1">
+              <li>Sticky top app bar for fast department switching</li>
+              <li>Clean, high-contrast cards and chip badges</li>
+              <li>Keyboard-friendly controls; compact on mobile</li>
+              <li>Iconography with Lucide for clarity</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- ITEM VIEW MODAL -->
+        <div v-if="ui.view" class="fixed inset-0 bg-black/30 flex items-center justify-center p-4">
+          <div class="card max-w-lg w-full relative"><button class="absolute top-2 right-2 btn btn-ghost" @click="ui.view=null">✕</button><h3 class="text-xl font-semibold mb-2">Item Details</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <div><div class="label">SKU</div><div class="font-mono">{{ ui.view.sku }}</div></div>
+              <div><div class="label">Name</div><div>{{ ui.view.name }}</div></div>
+              <div><div class="label">中文名</div><div>{{ ui.view.cn_name || '—' }}</div></div>
+              <div><div class="label">UOM</div><div>{{ ui.view.uom }}</div></div>
+              <div><div class="label">Barcode</div><div>{{ ui.view.barcode || '—' }}</div></div>
+              <div><div class="label">Category</div><div>{{ ui.view.category || '—' }}</div></div>
+              <div><div class="label">Status</div><div><span :class="['chip', ui.view.is_active?'bg-emerald-100 text-emerald-700':'bg-slate-200 text-slate-600']">{{ ui.view.is_active?'Active':'Inactive' }}</span></div></div>
+              <div><div class="label">Cost</div><div>{{ money(ui.view.cost) }}</div></div>
+              <div><div class="label">Price</div><div>{{ money(ui.view.price) }}</div></div>
+              <div><div class="label">Track Lot</div><div>{{ ui.view.track_lot ? 'Yes' : 'No' }}</div></div>
+              <div><div class="label">Track Expiry</div><div>{{ ui.view.track_expiry ? 'Yes' : 'No' }}</div></div>
+            </div>
+            <div class="mt-4"><button class="btn" @click="startEdit(ui.view)"><i data-lucide="edit"></i><span>Edit</span></button></div>
+          </div>
+        </div>
+
+        <!-- HELP DIALOG -->
+        <div v-if="ui.kbOpen" class="fixed inset-0 bg-black/30 flex items-center justify-center p-4">
+          <div class="card max-w-xl w-full relative"><button class="absolute top-2 right-2 btn btn-ghost" @click="ui.kbOpen=false">✕</button>
+            <h3 class="text-xl font-semibold mb-2">Quick Help</h3>
+            <p class="text-slate-600">Use the department menu on top to switch context. Try scanning barcode <code class="bg-slate-100 px-1 py-0.5 rounded">6900011000017</code> in <em>Inventory → Receive</em> to see live logs.</p>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <footer class="py-6 text-center text-xs text-slate-500">© {{ new Date().getFullYear() }} Lafayette • Demo UI</footer>
+  </div>
+
+  <script>
+  const { createApp, reactive, computed } = Vue;
+
+  createApp({
+    mounted(){ if (window.lucide) lucide.createIcons(); },
+    updated(){ if (window.lucide) lucide.createIcons(); },
+    setup(){
+      const ui = reactive({
+        dept: 'inventory', // inventory | procurement | production | logistics | accounting | admin
+        tab: 'items',
+        search: '',
+        category: '',
+        active: '',
+        sortKey: 'sku',
+        sortDir: 'asc',
+        page: 1,
+        pageSize: 8,
+        view: null,
+        viewPO: null,
+        kbOpen: false,
+        dark: false,
+      });
+
+      const items = reactive([]);
+      const form = reactive({ sku: '', name: '', cn_name: '', uom: 'EA', barcode: '', category: '', cost: 0, price: 0, is_active: true, track_lot: false, track_expiry: false });
+      const receive = reactive({ barcode: '', qty: 1, lot: '', expiry: '', logs: [], session: {} });
+      const suppliers = reactive([{ id:1, name:'Vendor A Foods' },{ id:2, name:'Fresh Sushi Supply' },{ id:3, name:'Dairy Co-Op' }]);
+      const pos = reactive([]);
+      const poForm = reactive({ po_no: '', po_date: new Date().toISOString().slice(0,10), supplier: '', lines: [] });
+
+      const kpis = reactive({ activeItems: 0, openPOs: 0, todayReceipts: 0, lowStock: 3 });
+
+      const categories = computed(() => Array.from(new Set(items.map(i => i.category).filter(Boolean))).sort());
+
+      function money(n){ return new Intl.NumberFormat(undefined,{ style:'currency', currency:'USD' }).format(Number(n||0)); }
+
+      function seed(){
+        items.splice(0);
+        const demo = [
+          { sku:'BUN-CHICK-001', name:'Steamed Chicken Bun', cn_name:'鸡肉包', uom:'EA', barcode:'6900011000017', category:'Bakery', cost:0.75, price:2.50, is_active:true, track_lot:true, track_expiry:true },
+          { sku:'BUN-BBQ-002', name:'BBQ Pork Steam Bun', cn_name:'叉烧包', uom:'EA', barcode:'6900011000024', category:'Bakery', cost:0.85, price:2.50, is_active:true, track_lot:true, track_expiry:false },
+          { sku:'BUN-MATCHA-003', name:'Matcha Lava Bun', cn_name:'抹茶流心包', uom:'EA', barcode:'6900011000031', category:'Bakery', cost:1.10, price:3.00, is_active:true, track_lot:false, track_expiry:false },
+          { sku:'SUSHI-CKN-001', name:'Chicken Teriyaki Roll', cn_name:'照烧鸡寿司卷', uom:'EA', barcode:'4900012000011', category:'Sushi', cost:3.40, price:6.95, is_active:true, track_lot:true, track_expiry:true },
+          { sku:'HOT-UDON-001', name:'Beef Udon', cn_name:'牛肉乌冬', uom:'EA', barcode:'5900013000018', category:'Hot Food', cost:2.90, price:7.95, is_active:false, track_lot:false, track_expiry:false },
+          { sku:'HOT-FRIEDRICE-001', name:'Yangzhou Fried Rice', cn_name:'扬州炒饭', uom:'EA', barcode:'5900013000025', category:'Hot Food', cost:2.10, price:6.50, is_active:true, track_lot:false, track_expiry:false },
+          { sku:'BAK-CHEESE-001', name:'Mini Cheese Cake', cn_name:'迷你芝士蛋糕', uom:'EA', barcode:'6900011999999', category:'Bakery', cost:0.60, price:2.20, is_active:true, track_lot:false, track_expiry:true },
+          { sku:'DRINK-MILK-001', name:'Chocolate Milk 250ml', cn_name:'巧克力牛奶 250ml', uom:'EA', barcode:'7700014000015', category:'Drinks', cost:0.80, price:2.00, is_active:true, track_lot:false, track_expiry:true },
+          { sku:'DRINK-APPLE-001', name:'Apple Juice 200ml', cn_name:'苹果汁 200ml', uom:'EA', barcode:'7700014000022', category:'Drinks', cost:0.55, price:1.80, is_active:true, track_lot:false, track_expiry:true },
+        ];
+        demo.forEach(d => items.push({...d}));
+        ui.page = 1;
+        kpis.activeItems = items.filter(i=>i.is_active).length;
+        kpis.openPOs = pos.length;
+        kpis.todayReceipts = 0;
+      }
+
+      function sortBy(key){ if (ui.sortKey===key) ui.sortDir = ui.sortDir==='asc'?'desc':'asc'; else { ui.sortKey=key; ui.sortDir='asc'; } }
+
+      const filteredItems = computed(()=>{
+        const q = ui.search.toLowerCase();
+        return items.filter(i=>{
+          if (ui.category && i.category !== ui.category) return false;
+          if (ui.active !== '' && Number(i.is_active) !== Number(ui.active)) return false;
+          if (!q) return true;
+          return [i.sku, i.name, i.cn_name, i.category, i.barcode].some(v => (v||'').toLowerCase().includes(q));
+        }).sort((a,b)=>{
+          const va = (a[ui.sortKey] ?? '').toString().toLowerCase();
+          const vb = (b[ui.sortKey] ?? '').toString().toLowerCase();
+          if (va<vb) return ui.sortDir==='asc'?-1:1; if (va>vb) return ui.sortDir==='asc'?1:-1; return 0;
+        });
+      });
+
+      const totalPages = computed(()=> Math.max(1, Math.ceil(filteredItems.value.length / ui.pageSize)));
+      const pageStart = computed(()=> (ui.page - 1) * ui.pageSize);
+      const pagedItems = computed(()=> filteredItems.value.slice(pageStart.value, pageStart.value + ui.pageSize));
+
+      function openView(it){ ui.view = { ...it }; }
+      function startNew(){ ui.tab='new'; Object.assign(form,{ sku:'', name:'', cn_name:'', uom:'EA', barcode:'', category:'', cost:0, price:0, is_active:true, track_lot:false, track_expiry:false }); }
+      function startEdit(it){ ui.tab='edit'; Object.assign(form, JSON.parse(JSON.stringify(it))); window.scrollTo({ top:0, behavior:'smooth' }); }
+      function cancelEdit(){ ui.tab='items'; ui.view=null; }
+
+      function saveItem(){
+        if (!form.sku || !form.name){ alert('SKU and Name are required.'); return; }
+        const idx = items.findIndex(x=>x.sku===form.sku);
+        if (idx>=0) items[idx] = JSON.parse(JSON.stringify(form)); else items.push(JSON.parse(JSON.stringify(form)));
+        ui.tab='items'; kpis.activeItems = items.filter(i=>i.is_active).length;
+      }
+
+      function scan(){
+        const bc = receive.barcode.trim(); const qty = Number(receive.qty||1); if (!bc) return;
+        const item = items.find(i=>i.barcode===bc); const now = new Date(); const time = now.toLocaleTimeString();
+        const needsLot = !!item?.track_lot; const needsExp = !!item?.track_expiry;
+        const lotVal = needsLot ? (receive.lot || prompt('Enter Lot #')) : ''; const expVal = needsExp ? (receive.expiry || prompt('Enter Expiry (YYYY-MM-DD)')) : '';
+        receive.logs.unshift({ id: now.getTime()+Math.random(), time, barcode: bc, itemName: item?.name || null, itemCnName: item?.cn_name || null, qty, lot: lotVal || '', expiry: expVal || '' });
+        if (item) receive.session[item.sku] = (receive.session[item.sku]||0)+qty;
+        receive.barcode=''; receive.qty=1; receive.lot=''; receive.expiry='';
+        kpis.todayReceipts = receive.logs.length;
+      }
+      function clearScans(){ receive.logs=[]; receive.session={}; kpis.todayReceipts=0; }
+
+      // Procurement / POs
+      const poTotal = computed(()=> poForm.lines.reduce((s,ln)=> s + (Number(ln.qty||0)*Number(ln.cost||0)), 0));
+      function addPOLine(){ poForm.lines.push({ id: Date.now()+Math.random(), sku:'', name:'', cn_name:'', qty:1, cost:0 }); }
+      function removePOLine(i){ poForm.lines.splice(i,1); }
+      function syncLineFromSku(i){ const ln = poForm.lines[i]; const it = items.find(x=>x.sku===ln.sku); if (it){ ln.name=it.name; ln.cn_name=it.cn_name||''; ln.cost=it.cost; } }
+      function resetPO(){ Object.assign(poForm, { po_no:'', po_date:new Date().toISOString().slice(0,10), supplier:'', lines:[] }); }
+      function savePO(){ if (!poForm.po_no || !poForm.po_date || !poForm.supplier || poForm.lines.length===0){ alert('Supplier, PO #, date and at least one line are required.'); return; } const exists = pos.find(p=>p.po_no===poForm.po_no); const payload = JSON.parse(JSON.stringify(poForm)); if (exists) Object.assign(exists, payload); else pos.unshift(payload); ui.tab='po-list'; kpis.openPOs = pos.length; }
+      function sumPO(po){ return po.lines.reduce((s,ln)=> s + (Number(ln.qty||0)*Number(ln.cost||0)),0); }
+      function openPO(po){ ui.viewPO = JSON.parse(JSON.stringify(po)); }
+      function reopenPO(po){ Object.assign(poForm, JSON.parse(JSON.stringify(po))); ui.tab='po-new'; }
+      function startNewPO(){ resetPO(); ui.tab='po-new'; }
+
+      // Dept helpers
+      function setDept(d){ ui.dept=d; ui.tab = d==='inventory'?'items' : d==='procurement'?'po-list' : 'settings'; }
+      function deptBtn(key){ return ['btn', 'btn-ghost', ui.dept===key ? 'ring-2 ring-indigo-600' : '']; }
+      function tabBtn(key){ return ['btn', ui.tab===key? 'btn-primary' : 'btn-ghost']; }
+
+      const uiMap = { inventory:'Inventory', procurement:'Procurement', production:'Production', logistics:'Logistics', accounting:'Accounting', admin:'Admin' };
+      const ui_deptLabel = computed(()=> uiMap[ui.dept]);
+
+      function quickAddExamples(){ /* placeholder to add demo rows for other depts later */ }
+
+      seed();
+
+      return { ui, kpis, items, categories, form, receive, suppliers, pos, poForm,
+        money, seed, sortBy, filteredItems, pagedItems, totalPages, pageStart,
+        openView, startNew, startEdit, cancelEdit, saveItem, scan, clearScans,
+        poTotal, addPOLine, removePOLine, syncLineFromSku, resetPO, savePO, sumPO, openPO, reopenPO, startNewPO,
+        setDept, deptBtn, tabBtn, quickAddExamples, ui_deptLabel };
+    }
+  }).mount('#app');
+  </script>
+</body>
+</html>

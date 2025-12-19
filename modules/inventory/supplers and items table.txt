@@ -1,0 +1,72 @@
+
+DESCRIBE suppliers;
+
+
+
+id	bigint(20) unsigned	NO	PRI	NULL	auto_increment	
+supplier_code	varchar(64)	NO		NULL		
+company_name	varchar(255)	NO	MUL	NULL		
+contact_person_id	bigint(20) unsigned	YES		NULL		
+main_phone	varchar(50)	YES		NULL		
+website	varchar(255)	YES		NULL		
+fax	varchar(50)	YES		NULL		
+main_email	varchar(255)	YES		NULL		
+category	varchar(100)	YES		NULL		
+status	varchar(50)	YES		NULL		
+rating	tinyint(4)	YES		NULL		
+credit_limit	decimal(12,2)	YES		NULL		
+payment_terms	varchar(100)	YES		NULL		
+description	text	YES		NULL		
+is_prefered	tinyint(1)	YES		0		
+approval_needed	tinyint(1)	NO		0		
+is_approved	tinyint(1)	NO		0		
+approved_by	varchar(30)	YES		NULL		
+approval_date	datetime	YES		NULL		
+approval_expiration_date	datetime	YES		NULL		
+address_line1	varchar(255)	YES		NULL		
+address_line2	varchar(255)	YES		NULL		
+city	varchar(100)	YES		NULL		
+province	varchar(100)	YES		NULL		
+country	varchar(100)	YES		NULL		
+postal_code	varchar(20)	YES		NULL		
+created_at	datetime	YES		NULL		
+created_by	varchar(30)	NO		NULL		
+updated_at	datetime	YES		NULL	on update current_timestamp()	
+updated_by	varchar(30)	NO		NULL		
+deleted_at	datetime	YES		NULL		
+
+
+
+
+DESCRIBE items;
+
+
+
+id	bigint(20) unsigned	NO	PRI	NULL	auto_increment	
+supplier_id	bigint(20) unsigned	YES	MUL	NULL		
+sku	varchar(255)	NO	UNI	NULL		
+name	varchar(255)	NO		NULL		
+cn_name	varchar(255)	YES		NULL		
+uom	varchar(255)	NO		EA		
+barcode	varchar(255)	YES	UNI	NULL		
+category	varchar(255)	YES		NULL		
+cost	decimal(8,2)	YES		0.00		
+price	decimal(8,2)	YES		0.00		
+eatable	tinyint(1)	NO		0		
+is_active	tinyint(1)	YES		NULL		
+track_lot	tinyint(1)	YES		NULL		
+ingredient_list	varchar(150)	YES		NULL		
+allergen	varchar(100)	YES		NULL		
+shelf_life	tinyint(1)	YES		NULL		
+qa_approval	int(11)	YES		NULL		
+is_approved	tinyint(1)	YES		NULL		
+approved_by	varchar(50)	YES		NULL		
+qa_approval_date	datetime	YES		NULL		
+qa_approval_exp_date	datetime	YES		NULL		
+inventory_level	int(11)	YES		NULL		
+storage_condition	varchar(20)	YES		NULL		
+track_expiry	tinyint(1)	YES		NULL		
+created_at	timestamp	YES		NULL		
+updated_at	timestamp	YES		NULL		
+deleted_at	datetime	YES		NULL		
+ingredient_details	varchar(150)	YES		NULL		

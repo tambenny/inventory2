@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang=\"en\">
+<head>
+  <meta charset=\"utf-8\" />
+  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />
+  <title>Lafayette Inventory — Pro UI (Vue 3 + Tailwind)</title>
+  <!-- Tailwind (CDN) -->
+  <script src=\"https://cdn.tailwindcss.com\"></script>
+  <!-- Vue 3 (CDN, production) -->
+  <script src=\"https://unpkg.com/vue@3/dist/vue.global.prod.js\"></script>
+  <!-- Lucide icons (CDN) -->
+  <script src=\"https://unpkg.com/lucide@0.475.0/dist/umd/lucide.js\"></script>
+  <style>
+    /* Minimal CSS helpers (no @apply so it works standalone) */
+    .card{background:#fff;border-radius:1rem;box-shadow:0 12px 24px rgba(2,6,23,.06),0 2px 8px rgba(2,6,23,.08);padding:1rem}
+    @media(min-width:768px){.card{padding:1.25rem}}
+    .btn{display:inline-flex;align-items:center;gap:.5rem;border:1px solid #e2e8f0;border-radius:.75rem;padding:.5rem 1rem;background:#fff;transition:.15s}
+    .btn:hover{background:#f8fafc}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .btn-primary{background:#2563eb;color:#fff;border-color:#2563eb}
+    .btn-primary:hover{filter:brightness(.98)}
+    .btn-ghost{border-color:transparent;background:transparent}
+    .btn-ghost:hover{background:#f1f5f9}
+    .input{width:100%;border:1px solid #e2e8f0;border-radius:.75rem;padding:.5rem .75rem}
+    .label{display:block;font-size:.85rem;color:#475569;font-weight:600;margin-bottom:.25rem}
+    .chip{font-size:.75rem;line-height:1;padding:.35rem .55rem;border-radius:999px;display:inline-flex;align-items:center;gap:.35rem}
+    .kbd{padding:.25rem .5rem;border-radius:.375rem;border:1px solid #cbd5e1;font-size:.75rem}
+    .table-head{background:#f8fafc;color:#475569;font-weight:600}
+    .scroll-x{overflow-x:auto}
+    .required:after{content:' *';color:#dc2626}
+    .glass{backdrop-filter:saturate(180%) blur(14px);background-color:rgba(255,255,255,.7)}
+    .gradient-bar{background:linear-gradient(90deg,#1d4ed8 0%,#7c3aed 100%)}
+  </style>
+</head>
+<body class=\"bg-slate-50 min-h-screen\">
+  <div id=\"app\" class=\"min-h-screen flex flex-col\">
+    <!-- Top App Bar / Department Menu -->
+    <header class=\"sticky top-0 z-50 glass border-b border-slate-200\">
+      <div class=\"max-w-7xl mx-auto px-4 md:px-6\">
+        <div class=\"h-16 flex items-center justify-between gap-4\">
+          <div class=\"flex items-center gap-3\">
+            <div class=\"h-9 w-9 rounded-xl gradient-bar\"></div>
+            <div>
+              <div class=\"text-lg font-bold\">Lafayette Ops Hub</div>
+              <div class=\"text-xs text-slate-500 -mt-0.5\">Inventory System</div>
+            </div>
+          </div>
+          <nav class=\"hidden md:flex items-center gap-1\">
+            <button :class=\"deptBtn('inventory')\" @click=\"setDept('inventory')\"><i data-lucide=\"boxes\"></i><span>Inventory</span></button>
+            <button :class=\"deptBtn('procurement')\" @click=\"setDept('procurement')\"><i data-lucide=\"shopping-cart\"></i><span>Procurement</span></button>
+            <button :class=\"deptBtn('production')\" @click=\"setDept('production')\"><i data-lucide=\"factory\"></i><span>Production</span></button>
+            <button :class=\"deptBtn('logistics')\" @click=\"setDept('logistics')\"><i data-lucide=\"truck\"></i><span>Logistics</span></button>
+            <button :class=\"deptBtn('accounting')\" @click=\"setDept('accounting')\"><i data-lucide=\"file-chart-column\"></i><span>Accounting</span></button>
+            <button :class=\"deptBtn('admin')\" @click=\"setDept('admin')\"><i data-lucide=\"settings\"></i><span>Admin</span></button>
+          </nav>
+          <div class=\"flex items-center gap-2\">
+            <button class=\"btn btn-ghost hidden md:inline-flex\" @click=\"seed()\"><i data-lucide=\"refresh-ccw\"></i><span>Reset Demo</span></button>
+            <button class=\"btn\" @click=\"ui.dark = !ui.dark\"><i :data-lucide=\"ui.dark ? 'sun' : 'moon' \"></i></button>
+            <div class=\"h-8 w-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500\"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+    <!-- (content trimmed in this embedded string for brevity in the zip creation step) -->
+  </div>
+</body>
+</html>
